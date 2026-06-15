@@ -1,21 +1,22 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.*;
 
 public class Main {
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
         }
 
         long startTs = System.currentTimeMillis(); // start time
-        //обработка строк в каждом потоке
-        List<Thread> threads = new ArrayList<>();
+
+        List<Future> threads = new ArrayList<>();
+        ExecutorService threadPool = Executors.newFixedThreadPool(25);
 
         for (String text : texts) {
-            Thread currentThread = new Thread(
-                    () -> {
+            Future<String> task = threadPool.submit(() -> {
                         int maxSize = 0;
                         for (int i = 0; i < text.length(); i++) {
                             for (int j = 0; j < text.length(); j++) {
@@ -34,20 +35,21 @@ public class Main {
                                 }
                             }
                         }
-                        System.out.println(text.substring(0, 100) + " -> " + maxSize);
+                        return text.substring(0, 100) + " -> " + maxSize;
                     }
             );
-            currentThread.start();
-            threads.add(currentThread);
+            threads.add(task);
         }
 
-        for (Thread thread : threads) {
-            thread.join(); // зависаем, ждём когда поток объект которого лежит в thread завершится
+        for (Future thread : threads) {
+            String maxSize = (String) thread.get();
+            System.out.println(maxSize);//для ожидания и получения результата
         }
 
         long endTs = System.currentTimeMillis(); // end time
 
         System.out.println("Time: " + (endTs - startTs) + "ms");
+        threadPool.shutdown(); //закрываем потоки, иначе программа будет висеть незавершенной
     }
 
     public static String generateText(String letters, int length) {
