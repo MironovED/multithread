@@ -4,13 +4,12 @@ import java.util.concurrent.*;
 public class Main {
     //должна хранить в ключах попавшиеся частоты буквы 'R', а в значениях — количество раз их появления.
     public static final Map<Integer, Integer> sizeToFreq = new HashMap<>();
-    
+
     public static void main(String[] args) {
         ExecutorService threadPool = Executors.newFixedThreadPool(1000);
-        List<Future> threads = new ArrayList<>();
 
         for (int i = 0; i < 1000; i++) {
-            Future thread =  threadPool.submit(() -> {
+            threadPool.submit(() -> {
                 int result = (int) generateRoute("RLRFR", 100).chars().filter(s -> s == 'R').count();
                 synchronized (sizeToFreq) {
                     if (sizeToFreq.containsKey(result)) {
@@ -18,16 +17,21 @@ public class Main {
                     } else {
                         sizeToFreq.put(result, 1);
                     }
+                    sizeToFreq.notify();
                 }
             });
-            threads.add(thread);
         }
 
-        for (Future thread : threads) {
-            thread.get();
-        }
-
-        if(threadPool.isTerminated()) {
+        synchronized (sizeToFreq) {
+            while (!(sizeToFreq.values().stream()
+                    .mapToInt(Integer::intValue)
+                    .sum() == 1000)) {
+                try {
+                    sizeToFreq.wait();
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+            }
             int max = sizeToFreq.values()
                     .stream()
                     .max(Integer::compareTo)
@@ -39,12 +43,15 @@ public class Main {
                     .get()
                     .getKey();
 
-            System.out.printf("Самое частое количество повторений {} (встретилось {} раз)", value, max);
+            System.out.printf("Самое частое количество повторений %d (встретилось %d раз)", value, max);
+            System.out.println();
             System.out.println("Другие размеры:");
             sizeToFreq.forEach((k, v) -> {
-                System.out.printf("- {} ({} раз)", k, v);
+                System.out.printf("- %d (%d раз)", k, v);
+                System.out.println();
             });
         }
+        threadPool.shutdown();
     }
 
     public static String generateRoute(String letters, int length) {
