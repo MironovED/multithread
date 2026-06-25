@@ -1,65 +1,111 @@
-import java.util.*;
-import java.util.concurrent.*;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
+
 
 public class Main {
-    //должна хранить в ключах попавшиеся частоты буквы 'R', а в значениях — количество раз их появления.
-    public static final Map<Integer, Integer> sizeToFreq = new HashMap<>();
+    public static String texts[];
+    public static AtomicInteger counterForLength3 = new AtomicInteger(0);
+    public static AtomicInteger counterForLength4 = new AtomicInteger(0);
+    public static AtomicInteger counterForLength5 = new AtomicInteger(0);
 
     public static void main(String[] args) {
-        ExecutorService threadPool = Executors.newFixedThreadPool(1000);
+        generateBeautifulText();
 
-        for (int i = 0; i < 1000; i++) {
-            threadPool.submit(() -> {
-                int result = (int) generateRoute("RLRFR", 100).chars().filter(s -> s == 'R').count();
-                synchronized (sizeToFreq) {
-                    if (sizeToFreq.containsKey(result)) {
-                        sizeToFreq.replace(result, sizeToFreq.get(result) + 1);
-                    } else {
-                        sizeToFreq.put(result, 1);
-                    }
-                    sizeToFreq.notify();
-                }
-            });
-        }
+        Thread firstStream = new Thread(() -> {
+           for (String text : texts) {
+               if(isSingleChar(text)) {
+                   incrementCounter(text.length());
+               }
+           }
+        });
+        firstStream.setName("Поток для увеличения счетчика красивых слов из 3 букв");
 
-        synchronized (sizeToFreq) {
-            while (!(sizeToFreq.values().stream()
-                    .mapToInt(Integer::intValue)
-                    .sum() == 1000)) {
-                try {
-                    sizeToFreq.wait();
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
+        Thread secondStream = new Thread(() -> {
+            for (String text : texts) {
+                if (isPalindromeOne(text)) {
+                    incrementCounter(texts.length);
                 }
             }
-            int max = sizeToFreq.values()
-                    .stream()
-                    .max(Integer::compareTo)
-                    .get();
-            int value = sizeToFreq.entrySet()
-                    .stream()
-                    .filter(o -> o.getValue().equals(max))
-                    .findFirst()
-                    .get()
-                    .getKey();
+        });
+        secondStream.setName("Поток для увеличения счетчика красивых слов из 4 букв");
 
-            System.out.printf("Самое частое количество повторений %d (встретилось %d раз)", value, max);
-            System.out.println();
-            System.out.println("Другие размеры:");
-            sizeToFreq.forEach((k, v) -> {
-                System.out.printf("- %d (%d раз)", k, v);
-                System.out.println();
-            });
+        Thread thirdStream = new Thread(() -> {
+            for (String text : texts) {
+                if (isSortedAscending(text)) {
+                    incrementCounter(texts.length);
+                }
+            }
+        });
+        thirdStream.setName("Поток для увеличения счетчика красивых слов из 5 букв");
+
+        firstStream.start();
+        secondStream.start();
+        thirdStream.start();
+
+        while (firstStream.isAlive() && secondStream.isAlive() && thirdStream.isAlive()) {
         }
-        threadPool.shutdown();
+
+        System.out.printf("Красивых слов с длиной 3: %d шт", counterForLength3.get());
+        System.out.println();
+        System.out.printf("Красивых слов с длиной 4: %d шт", counterForLength4.get());
+        System.out.println();
+        System.out.printf("Красивых слов с длиной 5: %d шт", counterForLength5.get());
     }
 
-    public static String generateRoute(String letters, int length) {
-        Random random = new Random();
-        StringBuilder route = new StringBuilder();
-        for (int i = 0; i < length; i++) {
-            route.append(letters.charAt(random.nextInt(letters.length())));
+    public static boolean isPalindromeOne(String text) {
+        int left = 0;
+        int right = text.length() - 1;
+        while (left < right) {
+            if (text.charAt(left++) != text.charAt(right--)) {
+                return false;
+            }
         }
-        return route.toString();
+        return true;
+    }
+
+    public static boolean isSingleChar(String text) {
+        char firstChar = text.charAt(0);
+        for (int i = 1; i < text.length(); i++) {
+            if (text.charAt(i) != firstChar) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isSortedAscending(String text) {
+        for (int i = 1; i < text.length(); i++) {
+            if (text.charAt(i) < text.charAt(i-1)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void incrementCounter(int length) {
+        if (length == 3) {
+            counterForLength3.addAndGet(1);
+        } else if (length == 4) {
+            counterForLength4.addAndGet(1);
+        } else {
+            counterForLength5.addAndGet(1);
+        }
+    }
+
+    public static void generateBeautifulText() {
+        Random random = new Random();
+        texts = new String[100_000];
+        for (int i = 0; i < texts.length; i++) {
+            texts[i] = generateText("abc", 3 + random.nextInt(3));
+        }
+    }
+
+    public static String generateText(String letters, int length) {
+        Random random = new Random();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < length; i++) {
+            text.append(letters.charAt(random.nextInt(letters.length())));
+        }
+        return text.toString();
     }
 }
